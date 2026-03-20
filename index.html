@@ -1,0 +1,1182 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ScriptNav SPICED — C.lechantier</title>
+<style>
+:root {
+  --bg: #07090f;
+  --surface: #0d1117;
+  --surface2: #161b22;
+  --border: #21262d;
+  --text: #e6edf3;
+  --muted: #7d8590;
+  --accent-play: #3fb950;
+  --accent-edit: #f0883e;
+  --accent-del: #f85149;
+  --radius: 12px;
+  --font: 'DM Mono','Fira Code','Courier New',monospace;
+  /* SPICED colors */
+  --s-color: #38bdf8;
+  --p-color: #fb923c;
+  --i-color: #a78bfa;
+  --ce-color: #f59e0b;
+  --d-color: #34d399;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh;overflow-x:hidden;}
+
+/* ══ TOPBAR ══ */
+#topbar{position:fixed;top:0;left:0;right:0;z-index:100;background:rgba(7,9,15,0.96);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);display:flex;align-items:center;height:52px;padding:0 20px;gap:0;}
+#topbar .logo{font-size:13px;font-weight:700;color:var(--text);letter-spacing:.05em;margin-right:20px;white-space:nowrap;}
+#topbar .logo span{color:var(--accent-play);}
+.tab-btn{height:52px;padding:0 18px;background:none;border:none;border-bottom:2px solid transparent;color:var(--muted);font-family:var(--font);font-size:12px;letter-spacing:.08em;cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:8px;}
+.tab-btn:hover{color:var(--text);}
+.tab-btn.active{color:var(--text);border-bottom-color:var(--accent-play);}
+.tab-btn.active.edit-tab{border-bottom-color:var(--accent-edit);}
+#topbar .spacer{flex:1;}
+#save-badge{font-size:10px;padding:3px 10px;border-radius:20px;background:rgba(63,185,80,.09);color:var(--accent-play);border:1px solid rgba(63,185,80,.27);letter-spacing:.08em;display:none;}
+
+/* ══ VIEWS ══ */
+.view{display:none;min-height:100vh;}
+.view.active{display:block;}
+
+/* ══════════════ PERSONA SCREEN ══════════════ */
+#persona-view{display:none;align-items:center;justify-content:center;padding:52px 16px 40px;position:relative;}
+#persona-view.active{display:flex;}
+#persona-bg{position:fixed;inset:0;pointer-events:none;z-index:0;background-image:linear-gradient(rgba(56,189,248,.09) 1px,transparent 1px),linear-gradient(90deg,rgba(56,189,248,.09) 1px,transparent 1px);background-size:48px 48px;}
+#persona-box{position:relative;z-index:1;width:100%;max-width:520px;animation:fadeSlide .3s ease;}
+.persona-header{text-align:center;margin-bottom:32px;}
+.persona-header .pre{font-size:10px;letter-spacing:.2em;color:var(--muted);margin-bottom:10px;display:block;}
+.persona-header h1{font-size:26px;font-weight:800;color:var(--text);letter-spacing:-.03em;line-height:1.2;}
+.persona-header h1 span{color:var(--accent-play);}
+.persona-header p{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.6;}
+.persona-cards{display:flex;flex-direction:column;gap:12px;}
+.persona-card{background:var(--surface);border:1.5px solid var(--border);border-radius:14px;padding:20px 22px;cursor:pointer;transition:all .18s;display:flex;align-items:center;gap:16px;position:relative;overflow:hidden;}
+.persona-card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;opacity:0;transition:opacity .18s;}
+.persona-card.pm::before{background:#34d399;}
+.persona-card.mgr::before{background:#f472b6;}
+.persona-card:hover{transform:translateY(-2px);}
+.persona-card.pm:hover{border-color:rgba(52,211,153,.4);box-shadow:0 8px 32px rgba(52,211,153,.09);}
+.persona-card.mgr:hover{border-color:rgba(244,114,182,.4);box-shadow:0 8px 32px rgba(244,114,182,.09);}
+.persona-card.pm:hover::before,.persona-card.selected.pm::before{opacity:1;}
+.persona-card.mgr:hover::before,.persona-card.selected.mgr::before{opacity:1;}
+.persona-card.selected.pm{border-color:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.13);}
+.persona-card.selected.mgr{border-color:#f472b6;box-shadow:0 0 0 3px rgba(244,114,182,.13);}
+.persona-icon{font-size:30px;width:52px;height:52px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;border:1px solid transparent;}
+.persona-card.pm .persona-icon{background:rgba(52,211,153,.09);border-color:rgba(52,211,153,.2);}
+.persona-card.mgr .persona-icon{background:rgba(244,114,182,.09);border-color:rgba(244,114,182,.2);}
+.persona-info{flex:1;}
+.persona-title{font-size:14px;font-weight:800;margin-bottom:3px;}
+.persona-card.pm .persona-title{color:#34d399;}
+.persona-card.mgr .persona-title{color:#f472b6;}
+.persona-desc{font-size:11px;color:var(--muted);line-height:1.5;}
+.persona-arrow{font-size:16px;color:var(--border);transition:all .18s;flex-shrink:0;}
+.persona-card.pm:hover .persona-arrow,.persona-card.selected.pm .persona-arrow{color:#34d399;transform:translateX(3px);}
+.persona-card.mgr:hover .persona-arrow,.persona-card.selected.mgr .persona-arrow{color:#f472b6;transform:translateX(3px);}
+#persona-start-btn{margin-top:20px;width:100%;padding:14px;border-radius:10px;border:none;font-family:var(--font);font-size:13px;font-weight:800;letter-spacing:.1em;cursor:pointer;transition:all .18s;opacity:.35;pointer-events:none;background:var(--accent-play);color:#fff;}
+#persona-start-btn.ready{opacity:1;pointer-events:all;}
+#persona-start-btn.ready:hover{transform:translateY(-1px);box-shadow:0 6px 24px rgba(63,185,80,.27);}
+
+/* ══════════════ SPICED TRACKER ══════════════ */
+#spiced-bar{position:fixed;top:52px;left:0;right:0;z-index:95;background:rgba(7,9,15,0.93);border-bottom:1px solid var(--border);padding:0 20px;height:44px;display:flex;align-items:center;gap:6px;backdrop-filter:blur(8px);}
+.spiced-pill{display:flex;align-items:center;gap:5px;padding:4px 12px;border-radius:20px;border:1px solid var(--border);cursor:default;transition:all .2s;font-size:10px;font-weight:700;letter-spacing:.1em;color:var(--muted);background:transparent;user-select:none;}
+.spiced-pill .dot{width:6px;height:6px;border-radius:50%;background:var(--border);transition:background .2s;}
+.spiced-pill.s-pill{--pc:var(--s-color);}
+.spiced-pill.p-pill{--pc:var(--p-color);}
+.spiced-pill.i-pill{--pc:var(--i-color);}
+.spiced-pill.ce-pill{--pc:var(--ce-color);}
+.spiced-pill.d-pill{--pc:var(--d-color);}
+.spiced-pill.active{color:var(--pc);border-color:var(--pc);background:color-mix(in srgb, var(--pc) 10%, transparent);}
+.spiced-pill.active .dot{background:var(--pc);box-shadow:0 0 6px var(--pc);}
+.spiced-pill.done{color:var(--muted);border-color:var(--border);}
+.spiced-pill.done .dot{background:var(--accent-play);}
+#spiced-bar .persona-mini{margin-left:auto;font-size:10px;color:var(--muted);display:flex;align-items:center;gap:8px;}
+#persona-change-btn{background:none;border:1px solid var(--border);color:var(--muted);font-size:10px;padding:2px 10px;border-radius:4px;cursor:pointer;font-family:var(--font);letter-spacing:.06em;transition:all .15s;}
+#persona-change-btn:hover{color:var(--text);border-color:#444c56;}
+#persona-badge-value{font-weight:700;}
+
+/* ══ BREADCRUMB ══ */
+#bc-bar{position:fixed;top:96px;left:0;right:0;z-index:90;background:rgba(7,9,15,.9);border-bottom:1px solid var(--border);padding:6px 20px;display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:11px;backdrop-filter:blur(6px);}
+.bc-label{color:var(--muted);margin-right:4px;letter-spacing:.08em;}
+.bc-sep{color:#2d333b;}
+.bc-crumb{color:var(--muted);cursor:default;}
+.bc-crumb.clickable{cursor:pointer;text-decoration:underline;}
+.bc-crumb.active{font-weight:700;}
+#bc-reset{margin-left:auto;background:none;border:1px solid var(--border);color:var(--muted);font-size:10px;padding:2px 10px;border-radius:4px;cursor:pointer;font-family:var(--font);letter-spacing:.06em;transition:all .15s;}
+#bc-reset:hover{color:var(--text);border-color:#444c56;}
+
+/* ══ PLAY VIEW ══ */
+#play-view{display:none;align-items:center;justify-content:center;padding:140px 16px 40px;position:relative;}
+#play-view.active{display:flex;flex-direction:column;}
+#bg-grid{position:fixed;inset:0;pointer-events:none;z-index:0;background-size:48px 48px;transition:background-image .4s;}
+
+/* ── SPICED phase label on card ── */
+.spiced-phase-label{display:inline-flex;align-items:center;gap:6px;font-size:9px;font-weight:800;letter-spacing:.18em;padding:3px 10px;border-radius:20px;border:1px solid transparent;margin-bottom:6px;}
+
+/* card */
+#play-card{position:relative;z-index:1;width:100%;max-width:590px;border-radius:var(--radius);overflow:hidden;border:1.5px solid transparent;box-shadow:0 8px 48px rgba(0,0,0,.7);animation:fadeSlide .22s ease;}
+@keyframes fadeSlide{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
+#card-topbar{height:3px;}
+#card-head{padding:20px 26px 12px;}
+#card-tag{display:inline-block;font-size:10px;letter-spacing:.14em;font-weight:700;padding:3px 12px;border-radius:20px;border:1px solid transparent;margin-bottom:8px;}
+#card-title{font-size:21px;font-weight:800;color:#f0f6fc;letter-spacing:-.02em;line-height:1.2;}
+#card-body{padding:0 26px 16px;}
+.content-box{background:rgba(255,255,255,.04);border:1px solid transparent;border-radius:10px;padding:15px 17px;color:#adbac7;font-size:14px;line-height:1.75;white-space:pre-line;}
+.tip-box{background:rgba(255,255,255,.02);border:1px solid transparent;border-radius:8px;padding:10px 14px;margin-top:10px;font-size:11px;color:var(--muted);line-height:1.6;font-style:italic;}
+.tip-box strong{font-style:normal;font-weight:700;}
+.checklist-wrap{background:rgba(255,255,255,.04);border:1px solid transparent;border-radius:10px;padding:4px 16px;}
+.check-item{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid transparent;}
+.check-item:last-child{border-bottom:none!important;}
+.check-num{min-width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0;border:1px solid transparent;}
+.check-text{color:#adbac7;font-size:13px;line-height:1.6;}
+#card-choices{padding:0 26px 26px;display:flex;flex-direction:column;gap:8px;}
+.choices-lbl{font-size:10px;color:#444c56;letter-spacing:.1em;margin-bottom:4px;}
+.choice-btn{background:transparent;border:1.5px solid transparent;border-radius:10px;padding:12px 15px;color:#cdd9e5;font-size:13px;text-align:left;cursor:pointer;transition:all .14s;display:flex;align-items:center;gap:10px;font-family:var(--font);width:100%;}
+.choice-num{width:24px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0;border:1px solid transparent;}
+#card-end{padding:0 26px 26px;}
+.end-msg{text-align:center;padding:20px;font-size:13px;border-radius:10px;border:1px solid transparent;letter-spacing:.06em;}
+#play-back{margin-top:12px;z-index:1;position:relative;background:none;border:1px solid var(--border);color:var(--muted);font-size:12px;padding:8px 22px;border-radius:8px;cursor:pointer;font-family:var(--font);letter-spacing:.05em;transition:all .15s;display:none;}
+#play-back:hover{color:var(--text);border-color:#444c56;}
+
+/* ══ EDIT VIEW ══ */
+#edit-view{padding:72px 20px 60px;max-width:1100px;margin:0 auto;}
+#edit-view.active{display:block;}
+.edit-header{display:flex;align-items:center;gap:16px;margin-bottom:28px;padding-bottom:16px;border-bottom:1px solid var(--border);}
+.edit-header h1{font-size:17px;font-weight:700;color:var(--text);}
+.edit-header p{font-size:12px;color:var(--muted);margin-top:2px;}
+.btn-green{padding:9px 18px;border-radius:8px;background:var(--accent-play);color:#fff;border:none;font-family:var(--font);font-size:12px;font-weight:700;cursor:pointer;letter-spacing:.06em;transition:opacity .15s;}
+.btn-green:hover{opacity:.85;}
+#node-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;}
+.node-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;transition:border-color .15s;}
+.node-card:hover{border-color:#444c56;}
+.node-card-top{height:3px;}
+.node-card-head{padding:12px 15px 8px;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;}
+.node-card-title{font-size:13px;font-weight:700;color:var(--text);flex:1;}
+.node-card-type{font-size:9px;letter-spacing:.12em;font-weight:700;padding:2px 8px;border-radius:12px;border:1px solid transparent;white-space:nowrap;flex-shrink:0;}
+.node-card-body{padding:0 15px 8px;}
+.node-card-content{font-size:11px;color:var(--muted);line-height:1.6;max-height:50px;overflow:hidden;position:relative;}
+.node-card-content::after{content:'';position:absolute;bottom:0;left:0;right:0;height:18px;background:linear-gradient(transparent,var(--surface));}
+.node-card-choices{padding:0 15px 10px;display:flex;flex-wrap:wrap;gap:5px;}
+.choice-chip{font-size:10px;padding:2px 9px;border-radius:20px;background:var(--surface2);border:1px solid var(--border);color:var(--muted);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.node-spiced-tag{font-size:9px;padding:2px 7px;border-radius:10px;font-weight:700;letter-spacing:.08em;}
+.node-card-actions{padding:8px 15px 12px;display:flex;gap:8px;border-top:1px solid var(--border);}
+.btn-edit-node,.btn-del-node{flex:1;padding:6px 10px;border-radius:7px;font-family:var(--font);font-size:11px;font-weight:700;letter-spacing:.06em;cursor:pointer;transition:all .14s;border:1px solid transparent;}
+.btn-edit-node{background:rgba(240,136,62,.09);border-color:rgba(240,136,62,.27);color:var(--accent-edit);}
+.btn-edit-node:hover{background:rgba(240,136,62,.2);}
+.btn-del-node{background:rgba(248,81,73,.09);border-color:rgba(248,81,73,.27);color:var(--accent-del);flex:0 0 auto;padding:6px 12px;}
+.btn-del-node:hover{background:rgba(248,81,73,.2);}
+
+/* ══ MODAL ══ */
+#modal-overlay{display:none;position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:20px;}
+#modal-overlay.open{display:flex;}
+#modal{background:var(--surface);border:1px solid var(--border);border-radius:16px;width:100%;max-width:640px;max-height:90vh;overflow-y:auto;box-shadow:0 20px 80px rgba(0,0,0,.8);animation:fadeSlide .2s ease;}
+#modal-head{padding:18px 22px 14px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--surface);z-index:1;}
+#modal-title{font-size:15px;font-weight:700;color:var(--text);flex:1;}
+#modal-close{width:28px;height:28px;border-radius:6px;background:none;border:1px solid var(--border);color:var(--muted);font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .14s;}
+#modal-close:hover{border-color:#444c56;color:var(--text);}
+#modal-body{padding:18px 22px;display:flex;flex-direction:column;gap:16px;}
+.form-group{display:flex;flex-direction:column;gap:5px;}
+.form-label{font-size:10px;letter-spacing:.1em;color:var(--muted);font-weight:700;}
+.form-input,.form-select,.form-textarea{background:var(--surface2);border:1px solid var(--border);color:var(--text);font-family:var(--font);font-size:13px;padding:9px 13px;border-radius:8px;outline:none;width:100%;transition:border-color .15s;}
+.form-input:focus,.form-select:focus,.form-textarea:focus{border-color:var(--accent-edit);}
+.form-textarea{resize:vertical;min-height:80px;line-height:1.6;}
+.form-select option{background:var(--surface2);}
+.color-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.color-preview{display:flex;align-items:center;gap:8px;}
+input[type="color"]{width:34px;height:34px;border-radius:6px;border:1px solid var(--border);padding:2px;background:var(--surface2);cursor:pointer;}
+#choices-list{display:flex;flex-direction:column;gap:8px;}
+.choice-row{display:flex;gap:8px;align-items:stretch;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:9px 11px;}
+.choice-row-inner{flex:1;display:flex;flex-direction:column;gap:5px;}
+.choice-row-inner input,.choice-row-inner select{background:var(--bg);border:1px solid var(--border);color:var(--text);font-family:var(--font);font-size:12px;padding:6px 9px;border-radius:6px;outline:none;width:100%;transition:border-color .15s;}
+.choice-row-inner input:focus,.choice-row-inner select:focus{border-color:var(--accent-edit);}
+.choice-row-inner select option{background:var(--bg);}
+.btn-rm-choice{background:rgba(248,81,73,.09);border:1px solid rgba(248,81,73,.27);color:var(--accent-del);border-radius:6px;width:28px;cursor:pointer;font-size:14px;transition:background .14s;flex-shrink:0;}
+.btn-rm-choice:hover{background:rgba(248,81,73,.27);}
+#btn-add-choice{background:none;border:1px dashed var(--border);color:var(--muted);font-family:var(--font);font-size:11px;padding:8px;border-radius:8px;cursor:pointer;letter-spacing:.08em;transition:all .14s;width:100%;}
+#btn-add-choice:hover{border-color:var(--accent-edit);color:var(--accent-edit);}
+#items-list{display:flex;flex-direction:column;gap:7px;}
+.item-row{display:flex;gap:8px;align-items:center;}
+.item-row input{flex:1;background:var(--surface2);border:1px solid var(--border);color:var(--text);font-family:var(--font);font-size:12px;padding:8px 11px;border-radius:8px;outline:none;transition:border-color .15s;}
+.item-row input:focus{border-color:var(--accent-edit);}
+.btn-rm-item{background:rgba(248,81,73,.09);border:1px solid rgba(248,81,73,.27);color:var(--accent-del);border-radius:6px;width:30px;height:34px;cursor:pointer;font-size:14px;transition:background .14s;flex-shrink:0;}
+.btn-rm-item:hover{background:rgba(248,81,73,.27);}
+#btn-add-item{background:none;border:1px dashed var(--border);color:var(--muted);font-family:var(--font);font-size:11px;padding:8px;border-radius:8px;cursor:pointer;letter-spacing:.08em;transition:all .14s;width:100%;}
+#btn-add-item:hover{border-color:var(--accent-edit);color:var(--accent-edit);}
+#modal-foot{padding:14px 22px 18px;display:flex;gap:10px;justify-content:flex-end;border-top:1px solid var(--border);}
+.btn-cancel{padding:8px 18px;border-radius:8px;background:none;border:1px solid var(--border);color:var(--muted);font-family:var(--font);font-size:12px;cursor:pointer;transition:all .14s;}
+.btn-cancel:hover{border-color:#444c56;color:var(--text);}
+.btn-save{padding:8px 20px;border-radius:8px;background:var(--accent-edit);color:#fff;border:none;font-family:var(--font);font-size:12px;font-weight:700;cursor:pointer;letter-spacing:.06em;transition:opacity .14s;}
+.btn-save:hover{opacity:.85;}
+
+/* ══ CONFIRM ══ */
+#confirm-overlay{display:none;position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.75);align-items:center;justify-content:center;}
+#confirm-overlay.open{display:flex;}
+#confirm-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:26px 30px;max-width:360px;width:90%;text-align:center;}
+#confirm-box h3{font-size:14px;margin-bottom:8px;color:var(--text);}
+#confirm-box p{font-size:12px;color:var(--muted);margin-bottom:20px;line-height:1.6;}
+#confirm-box .btns{display:flex;gap:10px;justify-content:center;}
+.btn-confirm-yes{padding:8px 22px;border-radius:8px;background:var(--accent-del);color:#fff;border:none;font-family:var(--font);font-size:12px;font-weight:700;cursor:pointer;}
+.btn-confirm-no{padding:8px 22px;border-radius:8px;background:none;border:1px solid var(--border);color:var(--muted);font-family:var(--font);font-size:12px;cursor:pointer;}
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--surface);border:1px solid var(--border);color:var(--text);font-size:12px;padding:10px 20px;border-radius:8px;z-index:999;pointer-events:none;opacity:0;transition:opacity .2s;letter-spacing:.05em;white-space:nowrap;}
+#toast.show{opacity:1;}
+::-webkit-scrollbar{width:6px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:#30363d;border-radius:3px;}
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div id="topbar">
+  <div class="logo">📞 <span>Script</span>Nav</div>
+  <button class="tab-btn active" id="tab-play" onclick="switchTab('play')">▶ APPEL EN COURS</button>
+  <button class="tab-btn edit-tab" id="tab-edit" onclick="switchTab('edit')">✏️ ÉDITEUR</button>
+  <div class="spacer"></div>
+  <span id="save-badge">✓ SAUVEGARDÉ</span>
+</div>
+
+<div id="bg-grid"></div>
+
+<!-- ══ PERSONA SCREEN ══ -->
+<div id="persona-view" class="view active">
+  <div id="persona-bg"></div>
+  <div id="persona-box">
+    <div class="persona-header">
+      <span class="pre">AVANT L'APPEL — SÉLECTION PERSONA</span>
+      <h1>Quel est le <span>profil</span> ?</h1>
+      <p>Le script sera structuré selon la méthode <strong>SPICED</strong> adapté à ce persona.</p>
+    </div>
+    <div class="persona-cards">
+      <div class="persona-card pm" id="card-pm" onclick="selectPersona('pm')">
+        <div class="persona-icon">🧑‍💼</div>
+        <div class="persona-info">
+          <div class="persona-title">Project Manager</div>
+          <div class="persona-desc">Gère directement les projets IRVE / PV. Suit les chantiers, coordonne les installateurs, est sur le terrain.</div>
+        </div>
+        <div class="persona-arrow">→</div>
+      </div>
+      <div class="persona-card mgr" id="card-mgr" onclick="selectPersona('mgr')">
+        <div class="persona-icon">👔</div>
+        <div class="persona-info">
+          <div class="persona-title">Responsable Project Manager</div>
+          <div class="persona-desc">Supervise une équipe de PMs. Vision globale, reporting, scalabilité. Pouvoir de décision budgétaire.</div>
+        </div>
+        <div class="persona-arrow">→</div>
+      </div>
+    </div>
+    <button id="persona-start-btn" onclick="startCall()">▶ LANCER L'APPEL</button>
+  </div>
+</div>
+
+<!-- ══ PLAY VIEW ══ -->
+<div id="play-view" class="view">
+  <!-- SPICED tracker -->
+  <div id="spiced-bar">
+    <div class="spiced-pill s-pill" data-phase="S" title="Situation — Contexte du prospect">
+      <span class="dot"></span>S · SITUATION
+    </div>
+    <div class="spiced-pill p-pill" data-phase="P" title="Pain — Problèmes rencontrés">
+      <span class="dot"></span>P · PAIN
+    </div>
+    <div class="spiced-pill i-pill" data-phase="I" title="Impact — Conséquences business">
+      <span class="dot"></span>I · IMPACT
+    </div>
+    <div class="spiced-pill ce-pill" data-phase="CE" title="Critical Event — Urgence / date butoir">
+      <span class="dot"></span>CE · URGENCE
+    </div>
+    <div class="spiced-pill d-pill" data-phase="D" title="Decision — Pouvoir de décision">
+      <span class="dot"></span>D · DÉCISION
+    </div>
+    <div class="persona-mini">
+      <span id="persona-badge-value"></span>
+      <button id="persona-change-btn" onclick="changePersona()">⇄ Changer</button>
+    </div>
+  </div>
+  <!-- breadcrumb -->
+  <div id="bc-bar">
+    <span class="bc-label">PARCOURS</span>
+    <span id="bc-crumbs"></span>
+    <button id="bc-reset" onclick="resetPlay()">↺ RESET</button>
+  </div>
+  <!-- card -->
+  <div id="play-card">
+    <div id="card-topbar"></div>
+    <div id="card-head">
+      <span id="card-spiced-phase"></span>
+      <span id="card-tag"></span>
+      <h2 id="card-title"></h2>
+    </div>
+    <div id="card-body"></div>
+    <div id="card-choices"></div>
+    <div id="card-end" style="display:none"><div class="end-msg" id="end-msg">✅ FIN DU SCRIPT</div></div>
+  </div>
+  <button id="play-back" onclick="goBack()">← Étape précédente</button>
+</div>
+
+<!-- ══ EDIT VIEW ══ -->
+<div id="edit-view" class="view">
+  <div class="edit-header">
+    <div><h1>✏️ Éditeur de script</h1><p>Modifiez les étapes, ajoutez des objections, créez des chemins.</p></div>
+    <button class="btn-green" onclick="openModal(null)">+ Nouvelle étape</button>
+  </div>
+  <div id="node-grid"></div>
+</div>
+
+<!-- MODAL -->
+<div id="modal-overlay">
+  <div id="modal">
+    <div id="modal-head"><span id="modal-title">Étape</span><button id="modal-close" onclick="closeModal()">✕</button></div>
+    <div id="modal-body">
+      <div class="form-group">
+        <label class="form-label">ID UNIQUE</label>
+        <input class="form-input" id="f-id" placeholder="ex: objection_prix"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">TITRE / LABEL</label>
+        <input class="form-input" id="f-label" placeholder="🎯 Mon étape"/>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div class="form-group">
+          <label class="form-label">TYPE</label>
+          <select class="form-select" id="f-type" onchange="onTypeChange()">
+            <option value="question">QUESTION</option>
+            <option value="reponse">RÉPONSE TYPE</option>
+            <option value="pitch">PITCH</option>
+            <option value="checklist">CHECKLIST</option>
+            <option value="solution">SOLUTION</option>
+            <option value="closing">CLOSING</option>
+            <option value="action">ACTION</option>
+            <option value="entry">DÉPART</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">PHASE SPICED</label>
+          <select class="form-select" id="f-spiced">
+            <option value="">— Aucune —</option>
+            <option value="S">S · SITUATION</option>
+            <option value="P">P · PAIN</option>
+            <option value="I">I · IMPACT</option>
+            <option value="CE">CE · CRITICAL EVENT</option>
+            <option value="D">D · DÉCISION</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group" id="f-content-group">
+        <label class="form-label">CONTENU</label>
+        <textarea class="form-textarea" id="f-content" placeholder="Texte de l'étape..."></textarea>
+      </div>
+      <div class="form-group" id="f-tip-group">
+        <label class="form-label">CONSEIL SPICED (optionnel)</label>
+        <input class="form-input" id="f-tip" placeholder="Ex: Écoute active — si forte réaction émotionnelle, creuse davantage"/>
+      </div>
+      <div class="form-group" id="f-items-group" style="display:none">
+        <label class="form-label">QUESTIONS DE LA CHECKLIST</label>
+        <div id="items-list"></div>
+        <button id="btn-add-item" onclick="addItemRow()">+ Ajouter une question</button>
+      </div>
+      <div class="color-row">
+        <div class="form-group">
+          <label class="form-label">COULEUR DE FOND</label>
+          <div class="color-preview">
+            <input type="color" id="f-color" value="#0c1a2e"/>
+            <input class="form-input" id="f-color-hex" value="#0c1a2e" style="width:110px" oninput="syncColorFromHex('f-color','f-color-hex')"/>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">COULEUR ACCENT</label>
+          <div class="color-preview">
+            <input type="color" id="f-accent" value="#34d399"/>
+            <input class="form-input" id="f-accent-hex" value="#34d399" style="width:110px" oninput="syncColorFromHex('f-accent','f-accent-hex')"/>
+          </div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">RÉPONSES DU PROSPECT → ÉTAPES SUIVANTES</label>
+        <div id="choices-list"></div>
+        <button id="btn-add-choice" onclick="addChoiceRow()">+ Ajouter une réponse</button>
+      </div>
+    </div>
+    <div id="modal-foot">
+      <button class="btn-cancel" onclick="closeModal()">Annuler</button>
+      <button class="btn-save" onclick="saveNode()">💾 Sauvegarder</button>
+    </div>
+  </div>
+</div>
+
+<!-- CONFIRM -->
+<div id="confirm-overlay">
+  <div id="confirm-box">
+    <h3>Supprimer cette étape ?</h3>
+    <p>Cette action est irréversible.</p>
+    <div class="btns">
+      <button class="btn-confirm-no" onclick="closeConfirm()">Annuler</button>
+      <button class="btn-confirm-yes" id="confirm-yes-btn">Supprimer</button>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════════════════════
+// SPICED CONFIG
+// ══════════════════════════════════════════════════════════════
+const SPICED_META = {
+  S:  { color:'#38bdf8', label:'S · SITUATION',       desc:'Contexte & organisation' },
+  P:  { color:'#fb923c', label:'P · PAIN',             desc:'Douleurs & problèmes' },
+  I:  { color:'#a78bfa', label:'I · IMPACT',           desc:'Conséquences business' },
+  CE: { color:'#f59e0b', label:'CE · CRITICAL EVENT',  desc:'Urgence & date butoir' },
+  D:  { color:'#34d399', label:'D · DÉCISION',         desc:'Pouvoir de décision' },
+};
+
+const TYPE_TAG = {
+  entry:'DÉPART', question:'QUESTION', reponse:'RÉPONSE TYPE',
+  pitch:'PITCH', checklist:'CHECKLIST', solution:'SOLUTION',
+  closing:'CLOSING', action:'ACTION',
+};
+
+// ══════════════════════════════════════════════════════════════
+// DEFAULT NODES — FULL SPICED SCRIPT
+// ══════════════════════════════════════════════════════════════
+const DEFAULT_NODES = {
+
+  // ── ACCROCHE ──────────────────────────────────────────────
+  start: {
+    id:'start', type:'entry', label:'📞 Accroche', spiced:'',
+    content:'Bonjour M./Mme [Nom], Maxime Dubos de C.lechantier.\nJe vous appelle pour un sujet de suivi de projets IRVE / photovoltaïque — je serai bref.\nVous avez 30 secondes ?',
+    color:'#0f172a', accent:'#38bdf8',
+    choices:[
+      {label:'✅ Oui, j\'ai 30 sec', next:'pm_s_situation'},
+      {label:'⏱ Pas le temps maintenant', next:'pas_temps'},
+    ],
+  },
+  start_mgr: {
+    id:'start_mgr', type:'entry', label:'📞 Accroche', spiced:'',
+    content:'Bonjour M./Mme [Nom], Maxime Dubos de C.lechantier.\nJe vous appelle pour un sujet de suivi de projets IRVE / photovoltaïque — je serai bref.\nVous avez 30 secondes ?',
+    color:'#0f172a', accent:'#38bdf8',
+    choices:[
+      {label:'✅ Oui, j\'ai 30 sec', next:'mgr_s_situation'},
+      {label:'⏱ Pas le temps maintenant', next:'pas_temps_mgr'},
+    ],
+  },
+  pas_temps: {
+    id:'pas_temps', type:'reponse', label:'⏱ Pas le temps', spiced:'',
+    content:'Je comprends. En 10 secondes : on aide des project managers IRVE à suivre leurs chantiers à distance sans relancer les installateurs. Ça vous parle ?',
+    color:'#1e293b', accent:'#f59e0b',
+    choices:[
+      {label:'Oui, allez-y', next:'pm_s_situation'},
+      {label:'Non, pas intéressé', next:'rappel'},
+    ],
+  },
+  pas_temps_mgr: {
+    id:'pas_temps_mgr', type:'reponse', label:'⏱ Pas le temps', spiced:'',
+    content:'Je comprends. En 10 secondes : on aide des responsables d\'équipes IRVE à garder une vision claire de tous leurs projets sans dépendre des remontées. Ça vous parle ?',
+    color:'#1e293b', accent:'#f59e0b',
+    choices:[
+      {label:'Oui, allez-y', next:'mgr_s_situation'},
+      {label:'Non, pas intéressé', next:'rappel'},
+    ],
+  },
+  rappel: {
+    id:'rappel', type:'action', label:'📅 Fixer un créneau', spiced:'',
+    content:'Demander quand rappeler.\n\n"Quand serait le meilleur moment pour que je vous rappelle ?"',
+    color:'#1e293b', accent:'#94a3b8', choices:[],
+  },
+
+  // ════════════════════════════════════════════
+  // SCRIPT PROJECT MANAGER
+  // ════════════════════════════════════════════
+
+  // ── S · SITUATION ──
+  pm_s_situation: {
+    id:'pm_s_situation', type:'pitch', label:'🎯 Pitch + Situation', spiced:'S',
+    content:'On aide des project managers IRVE et photovoltaïque à suivre leurs projets à distance et à gérer plus d\'installations en parallèle, sans multiplier les déplacements ni les relances installateurs.\n\nPour voir si c\'est pertinent pour vous — comment vous organisez-vous aujourd\'hui pour suivre vos chantiers ?',
+    tip:'SITUATION — Comprendre l\'environnement actuel. Outil utilisé ? Taille de l\'équipe ? Nombre de projets ? Écoute active, ne pas interrompre.',
+    color:'#0c1a2e', accent:'#38bdf8',
+    choices:[
+      {label:'WhatsApp / photos installateurs', next:'pm_s_whatsapp'},
+      {label:'Déplacements terrain réguliers', next:'pm_s_terrain'},
+      {label:'Outil interne / logiciel', next:'pm_s_outil'},
+    ],
+  },
+  pm_s_whatsapp: {
+    id:'pm_s_whatsapp', type:'reponse', label:'📱 Suivi par WhatsApp', spiced:'S',
+    content:'Vous dépendez donc des photos et messages que les installateurs vous envoient ?',
+    tip:'SITUATION — Cadrage : noter que le suivi est réactif, pas proactif. Demander combien de projets en parallèle.',
+    color:'#0c1a2e', accent:'#38bdf8',
+    choices:[{label:'→ Creuser le Pain', next:'pm_p_pain'}],
+  },
+  pm_s_terrain: {
+    id:'pm_s_terrain', type:'reponse', label:'🚗 Déplacements terrain', spiced:'S',
+    content:'Vous êtes donc régulièrement sur la route pour vérifier l\'avancement vous-même ?',
+    tip:'SITUATION — Quantifier : combien de déplacements par semaine ? Combien de projets ?',
+    color:'#0c1a2e', accent:'#38bdf8',
+    choices:[{label:'→ Creuser le Pain', next:'pm_p_pain'}],
+  },
+  pm_s_outil: {
+    id:'pm_s_outil', type:'reponse', label:'🛠 Outil interne', spiced:'S',
+    content:'Cet outil vous donne une vision en temps réel de l\'avancement terrain, ou c\'est plutôt du reporting saisi manuellement ?',
+    tip:'SITUATION — Identifier les limites de l\'outil. S\'il est manuel → il y a un Pain.',
+    color:'#0c1a2e', accent:'#38bdf8',
+    choices:[{label:'→ Creuser le Pain', next:'pm_p_pain'}],
+  },
+
+  // ── P · PAIN ──
+  pm_p_pain: {
+    id:'pm_p_pain', type:'checklist', label:'🔥 Découverte du Pain', spiced:'P',
+    items:[
+      'Vous devez souvent relancer les installateurs pour avoir un point d\'avancement ?',
+      'Il vous arrive de découvrir un retard trop tard sur un projet ?',
+      'Combien de projets gérez-vous en parallèle en ce moment ?',
+      'Ça vous prend combien de temps par semaine juste pour savoir où en sont vos projets ?',
+    ],
+    tip:'PAIN — Laisser le prospect exprimer la frustration. Plus la réaction émotionnelle est forte, plus il est réceptif. Ne pas minimiser — creuser avec "et concrètement, ça se passe comment ?"',
+    color:'#1a0e2e', accent:'#fb923c',
+    choices:[
+      {label:'Oui, relances fréquentes / retards', next:'pm_p_validation'},
+      {label:'Peu de problèmes → qualifier davantage', next:'pm_p_soft'},
+    ],
+  },
+  pm_p_validation: {
+    id:'pm_p_validation', type:'reponse', label:'✅ Pain confirmé', spiced:'P',
+    content:'Donc le vrai problème c\'est que vous n\'avez pas de visibilité terrain fiable sans dépendre des remontées ? C\'est bien ça ?',
+    tip:'PAIN — Miroir : reformuler le Pain dans ses mots. Valider avant de passer à l\'Impact.',
+    color:'#1a0e2e', accent:'#fb923c',
+    choices:[{label:'→ Mesurer l\'Impact', next:'pm_i_impact'}],
+  },
+  pm_p_soft: {
+    id:'pm_p_soft', type:'reponse', label:'🤔 Pain à creuser', spiced:'P',
+    content:'"Imaginez que vous doublez votre portefeuille de projets — avec votre organisation actuelle, qu\'est-ce qui lâcherait en premier ?"',
+    tip:'PAIN — Question provocatrice pour révéler un Pain latent. Même si tout va bien, la scalabilité est souvent le nerf de la guerre.',
+    color:'#1a0e2e', accent:'#fb923c',
+    choices:[{label:'→ Mesurer l\'Impact', next:'pm_i_impact'}],
+  },
+
+  // ── I · IMPACT ──
+  pm_i_impact: {
+    id:'pm_i_impact', type:'question', label:'📊 Impact business', spiced:'I',
+    content:'Et ces retards ou ce manque de visibilité — ça a un impact concret sur votre activité ?\n\nPar exemple : des projets livrés en retard, des pénalités, des clients mécontents... ou simplement trop de temps passé à coordonner ?',
+    tip:'IMPACT — Quantifier si possible. "Combien d\'heures par semaine ?" / "Combien de projets en retard sur 10 ?" Relier au chiffre d\'affaires ou à la charge équipe.',
+    color:'#0d0e2a', accent:'#a78bfa',
+    choices:[
+      {label:'Retards / pénalités clients', next:'pm_i_retards'},
+      {label:'Trop de temps de coordination', next:'pm_i_temps'},
+      {label:'Difficulté à scaler / prendre plus de projets', next:'pm_i_scale'},
+    ],
+  },
+  pm_i_retards: {
+    id:'pm_i_retards', type:'reponse', label:'⚠️ Impact : Retards', spiced:'I',
+    content:'Ces retards, c\'est quelque chose que vous pouvez chiffrer ? Est-ce que ça a déjà eu un impact sur la relation avec vos clients ?',
+    tip:'IMPACT — L\'impact sur la relation client est un argument fort. Relier à la réputation et au renouvellement de contrats.',
+    color:'#0d0e2a', accent:'#a78bfa',
+    choices:[{label:'→ Chercher l\'Urgence (CE)', next:'pm_ce_event'}],
+  },
+  pm_i_temps: {
+    id:'pm_i_temps', type:'reponse', label:'⏰ Impact : Temps perdu', spiced:'I',
+    content:'Si vous récupériez ce temps de coordination, vous pourriez absorber combien de projets supplémentaires avec la même équipe ?',
+    tip:'IMPACT — Transformer le temps perdu en opportunité business manquée. Très parlant pour un PM sous pression de volume.',
+    color:'#0d0e2a', accent:'#a78bfa',
+    choices:[{label:'→ Chercher l\'Urgence (CE)', next:'pm_ce_event'}],
+  },
+  pm_i_scale: {
+    id:'pm_i_scale', type:'reponse', label:'📈 Impact : Scalabilité', spiced:'I',
+    content:'Donc la croissance est freinée par la capacité de suivi, pas par le nombre de projets disponibles ?',
+    tip:'IMPACT — Excellent angle. Montrer que le problème n\'est pas le marché mais l\'organisation interne.',
+    color:'#0d0e2a', accent:'#a78bfa',
+    choices:[{label:'→ Chercher l\'Urgence (CE)', next:'pm_ce_event'}],
+  },
+
+  // ── CE · CRITICAL EVENT ──
+  pm_ce_event: {
+    id:'pm_ce_event', type:'question', label:'⏰ Urgence & déclencheur', spiced:'CE',
+    content:'Est-ce qu\'il y a un moment dans les prochains mois où ça devient vraiment critique pour vous ?\n\nPar exemple : une montée en charge prévue, un appel d\'offres, une saison chargée, un objectif fixé par votre direction ?',
+    tip:'CRITICAL EVENT — Ne pas fabriquer l\'urgence. Capturer celle du prospect. S\'il n\'y en a pas de claire → "Qu\'est-ce qui ferait que ce sujet devient prioritaire pour vous ?"',
+    color:'#1a140a', accent:'#f59e0b',
+    choices:[
+      {label:'Oui — montée en charge / deadline précise', next:'pm_ce_oui'},
+      {label:'Pas d\'urgence immédiate', next:'pm_ce_non'},
+    ],
+  },
+  pm_ce_oui: {
+    id:'pm_ce_oui', type:'reponse', label:'🎯 Urgence identifiée', spiced:'CE',
+    content:'C\'est important à noter. Si on ne met rien en place avant [échéance], quel serait le risque concret pour vous ?',
+    tip:'CRITICAL EVENT — Ancrer l\'urgence avec une conséquence concrète. Cette date devient votre levier pour le closing.',
+    color:'#1a140a', accent:'#f59e0b',
+    choices:[{label:'→ Identifier la Décision', next:'pm_d_decision'}],
+  },
+  pm_ce_non: {
+    id:'pm_ce_non', type:'reponse', label:'📆 Pas d\'urgence claire', spiced:'CE',
+    content:'"Je comprends. Dites-moi — si vous ne changez rien dans 6 mois, où en êtes-vous par rapport à l\'objectif que vous m\'avez décrit ?"',
+    tip:'CRITICAL EVENT — Créer une prise de conscience sur le coût de l\'inaction. Sans urgence, difficile de closer. Qualifier si le prospect est mûr.',
+    color:'#1a140a', accent:'#f59e0b',
+    choices:[{label:'→ Identifier la Décision', next:'pm_d_decision'}],
+  },
+
+  // ── D · DÉCISION ──
+  pm_d_decision: {
+    id:'pm_d_decision', type:'checklist', label:'🔑 Pouvoir de décision', spiced:'D',
+    items:[
+      'Pour une solution comme celle-là, c\'est vous qui décidez ou il y a d\'autres personnes impliquées ?',
+      'Vous avez un budget dédié pour ce type d\'outil ou ça passe par une validation ?',
+      'Quel est votre processus pour évaluer et adopter un nouvel outil dans votre équipe ?',
+    ],
+    tip:'DÉCISION — Crucial. Si le PM n\'a pas le pouvoir de décision → identifier qui l\'a et demander si on peut impliquer cette personne. Ne pas ignorer les gatekeepers.',
+    color:'#0a1a12', accent:'#34d399',
+    choices:[
+      {label:'Décideur direct — autonome', next:'pm_d_autonome'},
+      {label:'Besoin de valider avec N+1 / direction', next:'pm_d_validation'},
+    ],
+  },
+  pm_d_autonome: {
+    id:'pm_d_autonome', type:'reponse', label:'✅ Décideur autonome', spiced:'D',
+    content:'Parfait. Dans ce cas, si ce qu\'on vous montre répond à ce que vous m\'avez décrit, vous seriez en mesure de décider rapidement ?',
+    tip:'DÉCISION — Confirmer le pouvoir de décision. Éviter les surprises en fin de process.',
+    color:'#0a1a12', accent:'#34d399',
+    choices:[{label:'→ Présenter la Solution', next:'pm_solution'}],
+  },
+  pm_d_validation: {
+    id:'pm_d_validation', type:'reponse', label:'👥 Décision multi-parties', spiced:'D',
+    content:'C\'est normal. Est-ce que votre responsable serait disponible pour une courte démo ensemble ? Ça évite les allers-retours et vous avez toutes les infos pour décider.',
+    tip:'DÉCISION — Toujours essayer d\'accéder au vrai décideur. Proposer une démo en commun est la meilleure approche. Ne pas "vendre" via un intermédiaire.',
+    color:'#0a1a12', accent:'#34d399',
+    choices:[{label:'→ Présenter la Solution', next:'pm_solution'}],
+  },
+
+  // ── SOLUTION + CLOSING ──
+  pm_solution: {
+    id:'pm_solution', type:'solution', label:'💡 Solution', spiced:'',
+    content:'On installe un système de suivi visuel automatisé directement sur les chantiers.\n\nConcrètement :\n• Photos automatiques horodatées, sans dépendre des installateurs\n• Vision en temps réel de chaque chantier depuis votre bureau\n• Alertes si un projet prend du retard\n\nCertaines équipes gèrent jusqu\'à 50 % de projets supplémentaires avec la même équipe.',
+    color:'#0c1a2e', accent:'#34d399',
+    choices:[{label:'→ Closing', next:'pm_closing'}],
+  },
+  pm_closing: {
+    id:'pm_closing', type:'closing', label:'📅 Closing PM', spiced:'',
+    content:'Je ne suis pas encore certain que ce soit parfaitement adapté à votre situation — mais ce que vous m\'avez décrit ressemble beaucoup à ce qu\'on aide à résoudre.\n\nOn peut prendre 20 minutes pour regarder un cas concret ensemble — et vous jugerez.\n\nVous seriez disponible jeudi ou vendredi ?',
+    tip:'CLOSING — Utiliser les infos SPICED collectées pour personnaliser : mentionner le Pain spécifique évoqué et l\'échéance identifiée.',
+    color:'#0c1a2e', accent:'#34d399', choices:[],
+  },
+
+  // ════════════════════════════════════════════
+  // SCRIPT RESPONSABLE PM
+  // ════════════════════════════════════════════
+
+  // ── S · SITUATION ──
+  mgr_s_situation: {
+    id:'mgr_s_situation', type:'pitch', label:'🎯 Pitch + Situation', spiced:'S',
+    content:'On aide des responsables d\'équipes projets IRVE et photovoltaïque à garder une vision claire de tous les chantiers, tout en permettant aux équipes de prendre plus de projets sans recruter.\n\nPour voir si c\'est pertinent — comment vous avez une vision de l\'avancement de tous vos projets aujourd\'hui ?',
+    tip:'SITUATION — Comprendre l\'organisation : combien de PMs, combien de projets, quels outils de reporting. Ne pas aller trop vite vers le Pain.',
+    color:'#1a0c2e', accent:'#38bdf8',
+    choices:[
+      {label:'Via reporting de mes équipes', next:'mgr_s_reporting'},
+      {label:'Réunions d\'avancement régulières', next:'mgr_s_reunions'},
+      {label:'Outil / dashboard', next:'mgr_s_outil'},
+    ],
+  },
+  mgr_s_reporting: {
+    id:'mgr_s_reporting', type:'reponse', label:'📊 Reporting équipes', spiced:'S',
+    content:'Ce reporting, il remonte en temps réel ou c\'est plutôt hebdomadaire / mensuel ?',
+    tip:'SITUATION — Un reporting non temps réel = risque de découvrir les problèmes trop tard → Pain naturel.',
+    color:'#1a0c2e', accent:'#38bdf8',
+    choices:[{label:'→ Creuser le Pain', next:'mgr_p_pain'}],
+  },
+  mgr_s_reunions: {
+    id:'mgr_s_reunions', type:'reponse', label:'🤝 Réunions d\'avancement', spiced:'S',
+    content:'Entre deux réunions, si un projet dérape, comment vous le découvrez ?',
+    tip:'SITUATION — Révéler le angle mort entre les réunions. C\'est souvent là que les retards s\'accumulent.',
+    color:'#1a0c2e', accent:'#38bdf8',
+    choices:[{label:'→ Creuser le Pain', next:'mgr_p_pain'}],
+  },
+  mgr_s_outil: {
+    id:'mgr_s_outil', type:'reponse', label:'🛠 Dashboard / Outil', spiced:'S',
+    content:'Cet outil reflète l\'état réel du terrain ou c\'est ce que vos PMs ont saisi ?',
+    tip:'SITUATION — Différence clé : données saisies manuellement vs données terrain automatiques. Si manuel → Pain probable.',
+    color:'#1a0c2e', accent:'#38bdf8',
+    choices:[{label:'→ Creuser le Pain', next:'mgr_p_pain'}],
+  },
+
+  // ── P · PAIN ──
+  mgr_p_pain: {
+    id:'mgr_p_pain', type:'checklist', label:'🔥 Découverte du Pain', spiced:'P',
+    items:[
+      'Vous arrive-t-il de découvrir un retard ou un problème trop tard sur un projet ?',
+      'Vos PMs passent beaucoup de temps à faire remonter l\'info plutôt qu\'à piloter ?',
+      'Si vous deviez absorber 30 % de projets supplémentaires, votre orga actuelle tiendrait ?',
+      'Y a-t-il des projets où vous avez eu des mauvaises surprises en termes de délais ou qualité ?',
+    ],
+    tip:'PAIN — Le Responsable PM a souvent deux Pains : (1) manque de visibilité sur ce qui se passe réellement, (2) incapacité à scaler sans recruter. Identifier lequel résonne le plus.',
+    color:'#1a0c2e', accent:'#fb923c',
+    choices:[
+      {label:'Visibilité insuffisante / mauvaises surprises', next:'mgr_p_visibilite'},
+      {label:'Difficulté à scaler l\'équipe', next:'mgr_p_scale'},
+    ],
+  },
+  mgr_p_visibilite: {
+    id:'mgr_p_visibilite', type:'reponse', label:'👁 Pain : Visibilité', spiced:'P',
+    content:'Donc le risque, c\'est que des problèmes terrain s\'accumulent entre les remontées — et vous les découvrez quand c\'est déjà trop tard pour réagir ?',
+    tip:'PAIN — Reformuler en termes de risque opérationnel. Un Responsable PM est très sensible à ce qu\'il ne voit pas.',
+    color:'#1a0c2e', accent:'#fb923c',
+    choices:[{label:'→ Mesurer l\'Impact', next:'mgr_i_impact'}],
+  },
+  mgr_p_scale: {
+    id:'mgr_p_scale', type:'reponse', label:'📈 Pain : Scalabilité', spiced:'P',
+    content:'Donc la croissance est limitée par la capacité de suivi de vos PMs, pas par le nombre de projets disponibles sur le marché ?',
+    tip:'PAIN — Très fort pour un Responsable PM avec des objectifs de croissance. Lier au recrutement évité.',
+    color:'#1a0c2e', accent:'#fb923c',
+    choices:[{label:'→ Mesurer l\'Impact', next:'mgr_i_impact'}],
+  },
+
+  // ── I · IMPACT ──
+  mgr_i_impact: {
+    id:'mgr_i_impact', type:'question', label:'📊 Impact business', spiced:'I',
+    content:'Et concrètement, ce manque de visibilité — comment ça se traduit pour vous ?\n\nEst-ce que ça a un impact sur la satisfaction des clients finaux, sur les marges, ou sur la capacité de votre équipe à prendre plus de volume ?',
+    tip:'IMPACT — Pour un Responsable PM, l\'impact est souvent : (1) risque réputationnel client, (2) coût de coordination, (3) frein à la croissance. Quantifier si possible.',
+    color:'#160d2e', accent:'#a78bfa',
+    choices:[
+      {label:'Impact sur clients / réputation', next:'mgr_i_clients'},
+      {label:'Impact sur les marges / coûts', next:'mgr_i_marges'},
+      {label:'Impact sur la croissance', next:'mgr_i_croissance'},
+    ],
+  },
+  mgr_i_clients: {
+    id:'mgr_i_clients', type:'reponse', label:'🤝 Impact : Clients', spiced:'I',
+    content:'Ces insatisfactions clients, est-ce que ça a déjà eu un impact sur des renouvellements de contrats ou des recommandations ?',
+    tip:'IMPACT — Le churn ou la perte de recommandation est un argument très fort pour déclencher l\'urgence.',
+    color:'#160d2e', accent:'#a78bfa',
+    choices:[{label:'→ Chercher l\'Urgence (CE)', next:'mgr_ce_event'}],
+  },
+  mgr_i_marges: {
+    id:'mgr_i_marges', type:'reponse', label:'💰 Impact : Marges', spiced:'I',
+    content:'Si vos PMs passent moins de temps à coordonner et plus à piloter — est-ce que vous estimez que chacun pourrait absorber 1 ou 2 projets supplémentaires par mois ?',
+    tip:'IMPACT — Relier directement au chiffre d\'affaires potentiel supplémentaire. Un PM à +2 projets/mois = ROI immédiat.',
+    color:'#160d2e', accent:'#a78bfa',
+    choices:[{label:'→ Chercher l\'Urgence (CE)', next:'mgr_ce_event'}],
+  },
+  mgr_i_croissance: {
+    id:'mgr_i_croissance', type:'reponse', label:'🚀 Impact : Croissance', spiced:'I',
+    content:'Vous avez un objectif de volume de projets à atteindre cette année ? Et l\'organisation actuelle vous permet de l\'atteindre sans recruter ?',
+    tip:'IMPACT — Si objectif de croissance sans recrutement → notre solution est directement alignée avec leur stratégie.',
+    color:'#160d2e', accent:'#a78bfa',
+    choices:[{label:'→ Chercher l\'Urgence (CE)', next:'mgr_ce_event'}],
+  },
+
+  // ── CE · CRITICAL EVENT ──
+  mgr_ce_event: {
+    id:'mgr_ce_event', type:'question', label:'⏰ Urgence & déclencheur', spiced:'CE',
+    content:'Est-ce qu\'il y a un moment dans les prochains mois où ce sujet devient vraiment prioritaire ?\n\nUne revue de direction, un objectif de croissance à atteindre, une saison haute qui approche ?',
+    tip:'CRITICAL EVENT — Pour un Responsable PM, l\'urgence est souvent liée à un cycle budgétaire, une revue de performance Q3/Q4, ou un pic d\'activité saisonnier.',
+    color:'#1a140a', accent:'#f59e0b',
+    choices:[
+      {label:'Oui — deadline / objectif précis', next:'mgr_ce_oui'},
+      {label:'Pas d\'urgence identifiée', next:'mgr_ce_non'},
+    ],
+  },
+  mgr_ce_oui: {
+    id:'mgr_ce_oui', type:'reponse', label:'🎯 Urgence identifiée', spiced:'CE',
+    content:'Parfait. Donc si on ne met rien en place avant [date], quel est le risque concret — en termes de volume ou de satisfaction clients ?',
+    tip:'CRITICAL EVENT — Ancrer la conséquence de l\'inaction à la date. C\'est votre levier principal pour le closing.',
+    color:'#1a140a', accent:'#f59e0b',
+    choices:[{label:'→ Identifier la Décision', next:'mgr_d_decision'}],
+  },
+  mgr_ce_non: {
+    id:'mgr_ce_non', type:'reponse', label:'📆 Pas d\'urgence claire', spiced:'CE',
+    content:'"Je comprends. Laissez-moi vous poser une question directe : si dans 6 mois votre organisation n\'a pas changé — vous aurez atteint vos objectifs de volume ?"',
+    tip:'CRITICAL EVENT — Question directe pour créer une prise de conscience. Si pas d\'urgence naturelle, qualifier si le prospect est réellement mûr.',
+    color:'#1a140a', accent:'#f59e0b',
+    choices:[{label:'→ Identifier la Décision', next:'mgr_d_decision'}],
+  },
+
+  // ── D · DÉCISION ──
+  mgr_d_decision: {
+    id:'mgr_d_decision', type:'checklist', label:'🔑 Pouvoir de décision', spiced:'D',
+    items:[
+      'Pour un investissement de ce type, c\'est vous qui avez la décision finale ou c\'est validé en comité ?',
+      'Vous avez un budget outillage / productivité dans votre équipe ?',
+      'Quels sont vos critères pour évaluer et choisir un nouvel outil pour vos équipes ?',
+      'Y a-t-il d\'autres parties prenantes à impliquer — DSI, Finance, DG ?',
+    ],
+    tip:'DÉCISION — Un Responsable PM a souvent un budget propre mais peut avoir besoin de la DSI pour l\'intégration ou de la DG pour un budget important. Cartographier tous les décideurs.',
+    color:'#0a1a12', accent:'#34d399',
+    choices:[
+      {label:'Décideur — budget propre', next:'mgr_d_autonome'},
+      {label:'Validation DG / DSI nécessaire', next:'mgr_d_comite'},
+    ],
+  },
+  mgr_d_autonome: {
+    id:'mgr_d_autonome', type:'reponse', label:'✅ Décideur autonome', spiced:'D',
+    content:'Excellent. Et si ce qu\'on vous montre répond aux problèmes que vous m\'avez décrits, vous seriez en mesure de prendre une décision sur quel horizon ?',
+    tip:'DÉCISION — Qualifier le délai de décision. Éviter les "on verra" sans date.',
+    color:'#0a1a12', accent:'#34d399',
+    choices:[{label:'→ Présenter la Solution', next:'mgr_solution'}],
+  },
+  mgr_d_comite: {
+    id:'mgr_d_comite', type:'reponse', label:'👥 Décision en comité', spiced:'D',
+    content:'C\'est tout à fait normal. Pour gagner du temps, est-ce qu\'on pourrait prévoir une démo courte avec les parties prenantes concernées ? Comme ça tout le monde a le même niveau d\'info pour décider.',
+    tip:'DÉCISION — Ne jamais accepter d\'être "repassé en interne" sans y avoir participé. Toujours chercher à accéder au décideur final.',
+    color:'#0a1a12', accent:'#34d399',
+    choices:[{label:'→ Présenter la Solution', next:'mgr_solution'}],
+  },
+
+  // ── SOLUTION + CLOSING ──
+  mgr_solution: {
+    id:'mgr_solution', type:'solution', label:'💡 Solution', spiced:'',
+    content:'On installe un système de suivi visuel automatisé sur les chantiers de vos équipes.\n\nConcrètement :\n• Vos PMs ont une vision en temps réel de chaque chantier\n• Vous avez un dashboard global de tous les projets\n• Moins de coordination = vos PMs peuvent gérer plus de projets\n\nRésultat observé : des équipes absorbent 30 à 50 % de projets supplémentaires sans recruter.',
+    color:'#1a0c2e', accent:'#f472b6',
+    choices:[{label:'→ Closing', next:'mgr_closing'}],
+  },
+  mgr_closing: {
+    id:'mgr_closing', type:'closing', label:'📅 Closing Manager', spiced:'',
+    content:'L\'objectif de mon appel était juste de vérifier si c\'était pertinent pour vous — et ce que vous m\'avez décrit semble vraiment correspondre.\n\nJe vous propose 20 minutes pour vous montrer comment des équipes similaires ont résolu ce problème. Vous en jugerez par vous-même.\n\nJeudi ou vendredi, qu\'est-ce qui vous conviendrait ?',
+    tip:'CLOSING — Personnaliser en rappelant le Pain principal évoqué, l\'Impact chiffré si possible, et l\'urgence identifiée.',
+    color:'#1a0c2e', accent:'#f472b6', choices:[],
+  },
+};
+
+// ══════════════════════════════════════════════════════════════
+// PERSONAS
+// ══════════════════════════════════════════════════════════════
+const PERSONAS = {
+  pm:  { label:'🧑‍💼 Project Manager', accent:'#34d399', startNode:'start' },
+  mgr: { label:'👔 Responsable PM',    accent:'#f472b6', startNode:'start_mgr' },
+};
+
+// ══════════════════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════════════════
+function loadNodes() {
+  try { const s = localStorage.getItem('scriptnav_spiced_v1'); if(s) return JSON.parse(s); } catch(e){}
+  return JSON.parse(JSON.stringify(DEFAULT_NODES));
+}
+function saveNodes() { localStorage.setItem('scriptnav_spiced_v1', JSON.stringify(NODES)); flashSave(); }
+
+let NODES = loadNodes();
+let history = [];
+let currentPersona = null;
+let editingId = null;
+
+// ══════════════════════════════════════════════════════════════
+// PERSONA
+// ══════════════════════════════════════════════════════════════
+function selectPersona(p) {
+  currentPersona = p;
+  document.getElementById('card-pm').classList.toggle('selected', p==='pm');
+  document.getElementById('card-mgr').classList.toggle('selected', p==='mgr');
+  const btn = document.getElementById('persona-start-btn');
+  btn.classList.add('ready');
+  btn.textContent = p==='pm' ? '▶ LANCER — Project Manager' : '▶ LANCER — Responsable PM';
+}
+function startCall() {
+  if(!currentPersona) return;
+  history = [PERSONAS[currentPersona].startNode];
+  const badge = document.getElementById('persona-badge-value');
+  badge.textContent = PERSONAS[currentPersona].label;
+  badge.style.color = PERSONAS[currentPersona].accent;
+  switchTab('play');
+  renderPlay();
+}
+function changePersona() {
+  currentPersona = null;
+  document.getElementById('card-pm').classList.remove('selected');
+  document.getElementById('card-mgr').classList.remove('selected');
+  const btn = document.getElementById('persona-start-btn');
+  btn.classList.remove('ready');
+  btn.textContent = '▶ LANCER L\'APPEL';
+  showPersonaView();
+}
+function showPersonaView() {
+  document.getElementById('persona-view').classList.add('active');
+  document.getElementById('play-view').classList.remove('active');
+  document.getElementById('edit-view').classList.remove('active');
+  document.getElementById('tab-play').classList.add('active');
+  document.getElementById('tab-edit').classList.remove('active');
+}
+
+// ══════════════════════════════════════════════════════════════
+// TAB
+// ══════════════════════════════════════════════════════════════
+function switchTab(t) {
+  if(t==='play' && !currentPersona) { showPersonaView(); return; }
+  document.getElementById('persona-view').classList.remove('active');
+  document.getElementById('play-view').classList.toggle('active', t==='play');
+  document.getElementById('edit-view').classList.toggle('active', t==='edit');
+  document.getElementById('tab-play').classList.toggle('active', t==='play');
+  document.getElementById('tab-edit').classList.toggle('active', t==='edit');
+  if(t==='edit') renderEditGrid();
+}
+
+// ══════════════════════════════════════════════════════════════
+// SPICED TRACKER
+// ══════════════════════════════════════════════════════════════
+function updateSpicedTracker(currentPhase) {
+  const order = ['S','P','I','CE','D'];
+  const pills = document.querySelectorAll('.spiced-pill');
+  const currentIdx = order.indexOf(currentPhase);
+  pills.forEach((pill, i) => {
+    pill.classList.remove('active','done');
+    if(i < currentIdx) pill.classList.add('done');
+    else if(i === currentIdx) pill.classList.add('active');
+  });
+}
+
+// ══════════════════════════════════════════════════════════════
+// PLAY
+// ══════════════════════════════════════════════════════════════
+function resetPlay() {
+  if(!currentPersona) return;
+  history = [PERSONAS[currentPersona].startNode];
+  renderPlay();
+}
+function goBack() { if(history.length>1){history.pop();renderPlay();} }
+
+function renderPlay() {
+  const id = history[history.length-1];
+  const node = NODES[id];
+  if(!node){ toast('⚠️ Étape introuvable : '+id); return; }
+  const accent = node.accent;
+
+  // bg grid
+  document.getElementById('bg-grid').style.backgroundImage =
+    `linear-gradient(${accent}18 1px,transparent 1px),linear-gradient(90deg,${accent}18 1px,transparent 1px)`;
+  // bc bar
+  document.getElementById('bc-bar').style.borderBottomColor = accent+'44';
+
+  // SPICED tracker
+  updateSpicedTracker(node.spiced || '');
+
+  // crumbs
+  const crumbs = document.getElementById('bc-crumbs');
+  crumbs.innerHTML = '';
+  history.forEach((hid,i) => {
+    if(i>0){const s=document.createElement('span');s.className='bc-sep';s.textContent=' › ';crumbs.appendChild(s);}
+    const c=document.createElement('span');
+    c.className='bc-crumb'+(i===history.length-1?' active':' clickable');
+    c.style.color=i===history.length-1?accent:'#7d8590';
+    c.textContent=(NODES[hid]||{label:hid}).label;
+    if(i<history.length-1) c.onclick=()=>{history=history.slice(0,i+1);renderPlay();};
+    crumbs.appendChild(c);
+  });
+
+  // card animate
+  const card=document.getElementById('play-card');
+  card.style.animation='none'; card.offsetHeight; card.style.animation='fadeSlide .22s ease';
+  card.style.background=`linear-gradient(160deg,${node.color}f0,${node.color}cc)`;
+  card.style.borderColor=accent+'55';
+  card.style.boxShadow=`0 0 48px ${accent}20,0 8px 40px rgba(0,0,0,.7)`;
+  document.getElementById('card-topbar').style.background=`linear-gradient(90deg,transparent,${accent},transparent)`;
+
+  // SPICED phase label on card
+  const phaseEl=document.getElementById('card-spiced-phase');
+  phaseEl.innerHTML='';
+  if(node.spiced && SPICED_META[node.spiced]){
+    const meta=SPICED_META[node.spiced];
+    const lbl=document.createElement('span');
+    lbl.className='spiced-phase-label';
+    lbl.style.color=meta.color;
+    lbl.style.background=meta.color.replace('#','')+'18';
+    lbl.style.borderColor=meta.color+'33';
+    // inline rgba for bg
+    lbl.style.background='transparent';
+    lbl.style.borderColor=meta.color+'55';
+    lbl.style.color=meta.color;
+    lbl.textContent='⬡ '+meta.label;
+    phaseEl.appendChild(lbl);
+  }
+
+  // tag
+  const tag=document.getElementById('card-tag');
+  tag.textContent=TYPE_TAG[node.type]||node.type.toUpperCase();
+  tag.style.color=accent; tag.style.background=accent+'18'; tag.style.borderColor=accent+'33';
+
+  document.getElementById('card-title').textContent=node.label;
+
+  // body
+  const body=document.getElementById('card-body');
+  body.innerHTML='';
+  if(node.content){
+    const box=document.createElement('div'); box.className='content-box';
+    box.style.borderColor=accent+'22'; box.textContent=node.content; body.appendChild(box);
+  }
+  if(node.items && node.items.length){
+    const wrap=document.createElement('div'); wrap.className='checklist-wrap'; wrap.style.borderColor=accent+'22';
+    node.items.forEach((item,i)=>{
+      const row=document.createElement('div'); row.className='check-item'; row.style.borderBottomColor=accent+'18';
+      const num=document.createElement('span'); num.className='check-num';
+      num.style.background=accent+'20'; num.style.borderColor=accent+'44'; num.style.color=accent; num.textContent=i+1;
+      const txt=document.createElement('span'); txt.className='check-text'; txt.textContent=item;
+      row.appendChild(num); row.appendChild(txt); wrap.appendChild(row);
+    });
+    body.appendChild(wrap);
+  }
+  if(node.tip){
+    const tip=document.createElement('div'); tip.className='tip-box';
+    if(node.spiced && SPICED_META[node.spiced]) tip.style.borderColor=SPICED_META[node.spiced].color+'33';
+    tip.innerHTML='<strong>💡 Conseil :</strong> '+node.tip; body.appendChild(tip);
+  }
+
+  // choices
+  const choicesEl=document.getElementById('card-choices');
+  const endEl=document.getElementById('card-end');
+  choicesEl.innerHTML='';
+  if(node.choices && node.choices.length){
+    endEl.style.display='none'; choicesEl.style.display='flex';
+    const lbl=document.createElement('div'); lbl.className='choices-lbl'; lbl.textContent='RÉPONSE DU PROSPECT'; choicesEl.appendChild(lbl);
+    node.choices.forEach((c,i)=>{
+      const btn=document.createElement('button'); btn.className='choice-btn'; btn.style.borderColor=accent+'44';
+      const num=document.createElement('span'); num.className='choice-num';
+      num.style.background=accent+'20'; num.style.borderColor=accent+'33'; num.style.color=accent; num.textContent=i+1;
+      btn.appendChild(num); btn.appendChild(document.createTextNode(c.label));
+      btn.onmouseenter=()=>{btn.style.background=accent+'18';btn.style.borderColor=accent;btn.style.color='#fff';};
+      btn.onmouseleave=()=>{btn.style.background='transparent';btn.style.borderColor=accent+'44';btn.style.color='#cdd9e5';};
+      btn.onclick=()=>{history.push(c.next);renderPlay();};
+      choicesEl.appendChild(btn);
+    });
+  } else {
+    choicesEl.style.display='none'; endEl.style.display='block';
+    const em=document.getElementById('end-msg');
+    em.style.color=accent; em.style.background=accent+'10'; em.style.borderColor=accent+'33';
+  }
+  document.getElementById('play-back').style.display=history.length>1?'block':'none';
+}
+
+// ══════════════════════════════════════════════════════════════
+// EDIT GRID
+// ══════════════════════════════════════════════════════════════
+function renderEditGrid() {
+  const grid=document.getElementById('node-grid');
+  grid.innerHTML='';
+  Object.values(NODES).forEach(node=>{
+    const accent=node.accent;
+    const card=document.createElement('div'); card.className='node-card';
+    const topBar=document.createElement('div'); topBar.className='node-card-top';
+    topBar.style.background=`linear-gradient(90deg,transparent,${accent},transparent)`;
+    const head=document.createElement('div'); head.className='node-card-head';
+    const title=document.createElement('div'); title.className='node-card-title'; title.textContent=node.label;
+    const rightTags=document.createElement('div'); rightTags.style.display='flex'; rightTags.style.gap='4px'; rightTags.style.flexShrink='0';
+    if(node.spiced && SPICED_META[node.spiced]){
+      const st=document.createElement('span'); st.className='node-spiced-tag';
+      const m=SPICED_META[node.spiced]; st.textContent=m.label.split('·')[0].trim();
+      st.style.color=m.color; st.style.background=m.color+'18'; st.style.border='1px solid '+m.color+'33';
+      rightTags.appendChild(st);
+    }
+    const typeTag=document.createElement('div'); typeTag.className='node-card-type';
+    typeTag.textContent=TYPE_TAG[node.type]||node.type; typeTag.style.color=accent; typeTag.style.background=accent+'18'; typeTag.style.borderColor=accent+'33';
+    rightTags.appendChild(typeTag);
+    head.appendChild(title); head.appendChild(rightTags);
+    const body=document.createElement('div'); body.className='node-card-body';
+    if(node.content||(node.items&&node.items.length)){
+      const ct=document.createElement('div'); ct.className='node-card-content';
+      ct.textContent=node.content||node.items.join(' — '); body.appendChild(ct);
+    }
+    const chips=document.createElement('div'); chips.className='node-card-choices';
+    if(node.choices&&node.choices.length){ node.choices.forEach(c=>{const chip=document.createElement('div');chip.className='choice-chip';chip.textContent='→ '+c.label;chips.appendChild(chip);}); }
+    else { const chip=document.createElement('div');chip.className='choice-chip';chip.textContent='∅ Fin';chip.style.color='#f85149';chip.style.borderColor='rgba(248,81,73,.27)';chips.appendChild(chip); }
+    const actions=document.createElement('div'); actions.className='node-card-actions';
+    const btnEdit=document.createElement('button'); btnEdit.className='btn-edit-node'; btnEdit.textContent='✏️ Modifier'; btnEdit.onclick=()=>openModal(node.id);
+    const btnDel=document.createElement('button'); btnDel.className='btn-del-node'; btnDel.textContent='🗑'; btnDel.onclick=()=>confirmDelete(node.id);
+    actions.appendChild(btnEdit); actions.appendChild(btnDel);
+    card.appendChild(topBar); card.appendChild(head); card.appendChild(body); card.appendChild(chips); card.appendChild(actions);
+    grid.appendChild(card);
+  });
+}
+
+// ══════════════════════════════════════════════════════════════
+// MODAL
+// ══════════════════════════════════════════════════════════════
+function openModal(id) {
+  editingId=id;
+  const isNew=!id;
+  document.getElementById('modal-title').textContent=isNew?'+ Nouvelle étape':'✏️ Modifier l\'étape';
+  document.getElementById('modal-overlay').classList.add('open');
+  const node=id?NODES[id]:{id:'',label:'',type:'question',spiced:'',content:'',tip:'',color:'#0c1a2e',accent:'#34d399',choices:[],items:[]};
+  document.getElementById('f-id').value=node.id||'';
+  document.getElementById('f-id').disabled=!isNew;
+  document.getElementById('f-id').style.opacity=isNew?'1':'0.5';
+  document.getElementById('f-label').value=node.label||'';
+  document.getElementById('f-type').value=node.type||'question';
+  document.getElementById('f-spiced').value=node.spiced||'';
+  document.getElementById('f-content').value=node.content||'';
+  document.getElementById('f-tip').value=node.tip||'';
+  document.getElementById('f-color').value=node.color||'#0c1a2e';
+  document.getElementById('f-color-hex').value=node.color||'#0c1a2e';
+  document.getElementById('f-accent').value=node.accent||'#34d399';
+  document.getElementById('f-accent-hex').value=node.accent||'#34d399';
+  document.getElementById('f-color').oninput=()=>{document.getElementById('f-color-hex').value=document.getElementById('f-color').value;};
+  document.getElementById('f-accent').oninput=()=>{document.getElementById('f-accent-hex').value=document.getElementById('f-accent').value;};
+  const cl=document.getElementById('choices-list'); cl.innerHTML='';
+  (node.choices||[]).forEach(c=>addChoiceRow(c.label,c.next));
+  const il=document.getElementById('items-list'); il.innerHTML='';
+  (node.items||[]).forEach(item=>addItemRow(item));
+  onTypeChange();
+}
+function onTypeChange() {
+  const t=document.getElementById('f-type').value;
+  document.getElementById('f-content-group').style.display=t==='checklist'?'none':'block';
+  document.getElementById('f-items-group').style.display=t==='checklist'?'block':'none';
+}
+function addChoiceRow(label='',next='') {
+  const cl=document.getElementById('choices-list');
+  const row=document.createElement('div'); row.className='choice-row';
+  const inner=document.createElement('div'); inner.className='choice-row-inner';
+  const inp=document.createElement('input'); inp.placeholder='Texte de la réponse'; inp.value=label;
+  const sel=document.createElement('select');
+  sel.innerHTML='<option value="">— Étape suivante —</option>'+Object.values(NODES).map(n=>`<option value="${n.id}">${n.label} [${n.id}]</option>`).join('');
+  sel.value=next;
+  inner.appendChild(inp); inner.appendChild(sel);
+  const rm=document.createElement('button'); rm.className='btn-rm-choice'; rm.textContent='×'; rm.onclick=()=>row.remove();
+  row.appendChild(inner); row.appendChild(rm); cl.appendChild(row);
+}
+function addItemRow(val='') {
+  const il=document.getElementById('items-list');
+  const row=document.createElement('div'); row.className='item-row';
+  const inp=document.createElement('input'); inp.placeholder='Ex: Combien de projets en parallèle ?'; inp.value=val;
+  const rm=document.createElement('button'); rm.className='btn-rm-item'; rm.textContent='×'; rm.onclick=()=>row.remove();
+  row.appendChild(inp); row.appendChild(rm); il.appendChild(row);
+}
+function syncColorFromHex(pickerId,hexId) {
+  const v=document.getElementById(hexId).value;
+  if(/^#[0-9a-fA-F]{6}$/.test(v)) document.getElementById(pickerId).value=v;
+}
+function closeModal() { document.getElementById('modal-overlay').classList.remove('open'); editingId=null; }
+function saveNode() {
+  const id=document.getElementById('f-id').value.trim().replace(/\s+/g,'_');
+  const label=document.getElementById('f-label').value.trim();
+  const type=document.getElementById('f-type').value;
+  const spiced=document.getElementById('f-spiced').value;
+  const content=document.getElementById('f-content').value.trim();
+  const tip=document.getElementById('f-tip').value.trim();
+  const color=document.getElementById('f-color').value;
+  const accent=document.getElementById('f-accent').value;
+  if(!id){toast('⚠️ L\'ID est requis');return;}
+  if(!label){toast('⚠️ Le titre est requis');return;}
+  if(!editingId&&NODES[id]){toast('⚠️ Cet ID existe déjà');return;}
+  const choices=[];
+  document.querySelectorAll('#choices-list .choice-row').forEach(row=>{
+    const [inp,sel]=row.querySelectorAll('input,select');
+    if(inp.value.trim()&&sel.value) choices.push({label:inp.value.trim(),next:sel.value});
+  });
+  const items=[];
+  document.querySelectorAll('#items-list .item-row input').forEach(inp=>{if(inp.value.trim()) items.push(inp.value.trim());});
+  const node={id,label,type,spiced,color,accent,choices};
+  if(type==='checklist') node.items=items; else node.content=content;
+  if(tip) node.tip=tip;
+  if(editingId&&editingId!==id) delete NODES[editingId];
+  NODES[id]=node;
+  saveNodes(); renderEditGrid(); closeModal(); toast('✓ Étape sauvegardée');
+}
+
+// ══ DELETE ══
+let pendingDeleteId=null;
+function confirmDelete(id){pendingDeleteId=id;document.getElementById('confirm-overlay').classList.add('open');}
+function closeConfirm(){document.getElementById('confirm-overlay').classList.remove('open');pendingDeleteId=null;}
+document.getElementById('confirm-yes-btn').onclick=()=>{
+  if(pendingDeleteId){delete NODES[pendingDeleteId];saveNodes();renderEditGrid();toast('🗑 Étape supprimée');}
+  closeConfirm();
+};
+
+// ══ UTILS ══
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200);}
+let saveTimer;
+function flashSave(){const b=document.getElementById('save-badge');b.style.display='block';clearTimeout(saveTimer);saveTimer=setTimeout(()=>b.style.display='none',2000);}
+</script>
+</body>
+</html>
